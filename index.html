@@ -58,6 +58,7 @@
         <button onclick="switchTab('transaksi')" id="nav-transaksi" class="py-3 whitespace-nowrap tab-active">🧾 Kasir &amp; SPK/Invoice</button>
         <button onclick="switchTab('riwayat')" id="nav-riwayat" class="py-3 whitespace-nowrap">🚗 Cek Riwayat Nopol</button>
         <button onclick="switchTab('stok')" id="nav-stok" class="py-3 whitespace-nowrap">📦 Stok Sparepart &amp; Jasa</button>
+        <button onclick="switchTab('mekanik')" id="nav-mekanik" class="py-3 whitespace-nowrap">🔧 Data Mekanik</button>
         <button onclick="switchTab('laporan')" id="nav-laporan" class="py-3 whitespace-nowrap">📊 Rekap Omzet &amp; Piutang</button>
         <button onclick="switchTab('akun')" id="nav-akun" class="py-3 whitespace-nowrap">🔐 Pengaturan Akun</button>
       </div>
@@ -158,7 +159,10 @@
               <input type="number" id="inpKm" placeholder="45000" class="w-full border rounded-lg px-3 py-2 text-sm" />
             </div>
             <div class="sm:col-span-3">
-              <label class="block text-xs font-bold text-slate-600 mb-1">Nama Mekanik yang Menangani *</label>
+              <div class="flex justify-between items-center mb-1">
+                <label class="block text-xs font-bold text-slate-600">Nama Mekanik yang Menangani *</label>
+                <button type="button" onclick="switchTab('mekanik')" class="text-[11px] font-bold text-blue-600 hover:underline">+ Kelola Mekanik</button>
+              </div>
               <select id="inpMekanik" class="w-full border rounded-lg px-3 py-2 text-sm bg-white"></select>
             </div>
           </div>
@@ -414,7 +418,60 @@
       </div>
     </section>
 
-    <!-- SCREEN 4: REKAP OMZET HARIAN, BULANAN & PIUTANG -->
+    <!-- SCREEN 4: MANAJEMEN DATA MEKANIK (TAMBAH, EDIT & HAPUS) -->
+    <section id="tab-mekanik" class="hidden space-y-5">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center border-b pb-3">
+          <div>
+            <h2 class="font-bold text-lg text-slate-800" id="mekanikFormTitle">Tambah Mekanik Baru</h2>
+            <p class="text-xs text-slate-500">Mekanik berstatus Aktif otomatis tampil pada dropdown kasir SPK/Invoice. Hapus mekanik memerlukan PIN Manager.</p>
+          </div>
+          <button type="button" onclick="resetFormMekanik()" class="text-xs bg-slate-200 hover:bg-slate-300 px-3 py-1 rounded font-semibold">+ Form Baru</button>
+        </div>
+
+        <form onsubmit="simpanMekanik(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <input type="hidden" id="mekId" />
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Nama Mekanik *</label>
+            <input type="text" id="mekNama" required placeholder="Contoh: Cak Mat" class="w-full border rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Spesialisasi / Keahlian *</label>
+            <input type="text" id="mekSpesialisasi" required placeholder="Contoh: Mesin, AC, Kelistrikan" class="w-full border rounded-lg p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Status *</label>
+            <select id="mekStatus" class="w-full border rounded-lg p-2 text-sm bg-white font-semibold">
+              <option value="Aktif">Aktif</option>
+              <option value="Nonaktif">Nonaktif</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg p-2.5 text-sm">
+              Simpan Mekanik
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <h3 class="font-bold text-base mb-3">Daftar Mekanik KLM Garage</h3>
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-900 text-white text-left">
+              <th class="p-2.5">ID Mekanik</th>
+              <th class="p-2.5">Nama Mekanik</th>
+              <th class="p-2.5">Spesialisasi</th>
+              <th class="p-2.5">Status</th>
+              <th class="p-2.5 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyMekanik" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SCREEN 5: REKAP OMZET HARIAN, BULANAN & PIUTANG -->
     <section id="tab-laporan" class="hidden space-y-5">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-emerald-600">
@@ -452,7 +509,7 @@
       </div>
     </section>
 
-    <!-- SCREEN 5: PENGATURAN AKUN (TAMBAH USER & GANTI PIN 6 DIGIT) -->
+    <!-- SCREEN 6: PENGATURAN AKUN (TAMBAH USER & GANTI PIN 6 DIGIT) -->
     <section id="tab-akun" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
@@ -556,7 +613,7 @@
     </section>
   </main>
 
-  <!-- MODAL OTORISASI PIN MANAGER (CETAK SAJA / HAPUS MASSAL) -->
+  <!-- MODAL OTORISASI PIN MANAGER (CETAK SAJA / HAPUS MASSAL / HAPUS MEKANIK) -->
   <div id="modalManager" class="hidden fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4">
     <div class="bg-white max-w-sm w-full p-6 rounded-xl shadow-2xl space-y-4">
       <h3 id="modalTitle" class="font-bold text-lg text-red-600">Otorisasi PIN Manager</h3>
@@ -593,7 +650,7 @@
     const GAS_URL = "https://script.google.com/macros/s/AKfycbxrOh1SHht7Zg4ycHquH_NW7cIPJF263JjRyeYstG_pIBZyJysxpUuIYvT-lgH9cEI2/exec";
 
     let currentUser = null;
-    let appData = { mekanik: [], sparepart: [], transaksi_hari_ini: [], daftar_piutang: [], today: "" };
+    let appData = { mekanik: [], all_mekanik: [], sparepart: [], transaksi_hari_ini: [], daftar_piutang: [], today: "" };
     let cart = [];
     let selectedTrxIds = new Set();
 
@@ -848,7 +905,7 @@
     }
 
     function switchTab(tabName) {
-      ["transaksi", "riwayat", "stok", "laporan", "akun"].forEach(t => {
+      ["transaksi", "riwayat", "stok", "mekanik", "laporan", "akun"].forEach(t => {
         document.getElementById(`tab-${t}`).classList.add("hidden");
         document.getElementById(`nav-${t}`).classList.remove("tab-active");
       });
@@ -858,6 +915,88 @@
       if (tabName === "akun" && currentUser) {
         document.getElementById("chgMyUsername").value = currentUser.username;
       }
+    }
+
+    // =========================================================================
+    // MANAJEMEN DATA MEKANIK (TAMBAH, EDIT & HAPUS)
+    // =========================================================================
+    async function simpanMekanik(e) {
+      e.preventDefault();
+      try {
+        const res = await callApi("saveMekanik", {
+          data: {
+            mekanik_id: document.getElementById("mekId").value.trim(),
+            nama_mekanik: document.getElementById("mekNama").value.trim(),
+            spesialisasi: document.getElementById("mekSpesialisasi").value.trim(),
+            status: document.getElementById("mekStatus").value
+          }
+        });
+        resetFormMekanik();
+        showAlert(res.message, "success");
+        await loadDashboard();
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    function editMekanik(mekId) {
+      const m = (appData.all_mekanik || []).find(item => item.mekanik_id === mekId);
+      if (!m) return;
+      document.getElementById("mekId").value = m.mekanik_id;
+      document.getElementById("mekNama").value = m.nama_mekanik;
+      document.getElementById("mekSpesialisasi").value = m.spesialisasi;
+      document.getElementById("mekStatus").value = m.status;
+      document.getElementById("mekanikFormTitle").textContent = `Edit Data Mekanik: ${m.nama_mekanik}`;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetFormMekanik() {
+      document.getElementById("mekId").value = "";
+      document.getElementById("mekNama").value = "";
+      document.getElementById("mekSpesialisasi").value = "";
+      document.getElementById("mekStatus").value = "Aktif";
+      document.getElementById("mekanikFormTitle").textContent = "Tambah Mekanik Baru";
+    }
+
+    function openModalHapusMekanik(mekId, namaMekanik) {
+      document.getElementById("modalTitle").textContent = `Hapus Mekanik: ${namaMekanik}`;
+      document.getElementById("modalDesc").textContent = `Masukkan PIN Manager 6 digit untuk menghapus mekanik "${namaMekanik}" (${mekId}) dari database.`;
+      document.getElementById("boxAlasanHapus").classList.add("hidden");
+      document.getElementById("boxPrintTarget").classList.add("hidden");
+      document.getElementById("inpManagerPin").value = "";
+      document.getElementById("modalManager").classList.remove("hidden");
+
+      document.getElementById("btnConfirmManager").onclick = async () => {
+        try {
+          const pin = document.getElementById("inpManagerPin").value.trim();
+          const res = await callApi("deleteMekanik", { mekanik_id: mekId, manager_pin: pin });
+          closeModalManager();
+          showAlert(res.message, "success");
+          await loadDashboard();
+        } catch (err) {
+          showAlert(err.message);
+        }
+      };
+    }
+
+    function renderMekanikTable() {
+      const list = appData.all_mekanik || [];
+      document.getElementById("tbodyMekanik").innerHTML = list.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-bold">${m.mekanik_id}</td>
+          <td class="p-2.5 font-semibold">${m.nama_mekanik}</td>
+          <td class="p-2.5">${m.spesialisasi}</td>
+          <td class="p-2.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${m.status === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+              ${m.status}
+            </span>
+          </td>
+          <td class="p-2.5 text-center space-x-1">
+            <button type="button" onclick="editMekanik('${m.mekanik_id}')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">Edit</button>
+            <button type="button" onclick="openModalHapusMekanik('${m.mekanik_id}', '${m.nama_mekanik.replace(/'/g, "\\'")}')" class="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">Hapus</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data mekanik.</td></tr>`;
     }
 
     // =========================================================================
@@ -977,8 +1116,9 @@
         badge.classList.add("hidden");
       }
 
-      document.getElementById("inpMekanik").innerHTML = appData.mekanik
-        .map(m => `<option value="${m.nama_mekanik}">${m.nama_mekanik} (${m.spesialisasi})</option>`).join("");
+      document.getElementById("inpMekanik").innerHTML = (appData.mekanik || []).length > 0
+        ? appData.mekanik.map(m => `<option value="${m.nama_mekanik}">${m.nama_mekanik} (${m.spesialisasi})</option>`).join("")
+        : `<option value="">-- Belum ada mekanik aktif --</option>`;
 
       document.getElementById("selectItem").innerHTML = appData.sparepart
         .map(s => `<option value="${s.kode_item}">[${s.kategori}] ${s.nama_item} - Rp ${Number(s.harga_jual).toLocaleString("id-ID")} ${s.kategori === 'Sparepart' ? '(Stok: ' + s.stok_tersedia + ')' : ''}</option>`).join("");
@@ -988,6 +1128,7 @@
       document.getElementById("cardTotalPiutang").textContent = "Rp " + Number(appData.total_piutang).toLocaleString("id-ID");
 
       renderStokTable();
+      renderMekanikTable();
       renderTransaksiHariIni();
       renderPiutangTable();
     }
@@ -1122,8 +1263,8 @@
       const km = document.getElementById("inpKm").value;
       const mekanik = document.getElementById("inpMekanik").value;
 
-      if (!nopol || !nama || !wa || !mobil || !tahun || !km) {
-        return showAlert("Input Tidak Lengkap! Harap isi semua data wajib pelanggan & kendaraan.");
+      if (!nopol || !nama || !wa || !mobil || !tahun || !km || !mekanik) {
+        return showAlert("Input Tidak Lengkap! Harap isi semua data wajib pelanggan, kendaraan, dan pilih mekanik.");
       }
       if (cart.length === 0) {
         return showAlert("Kesalahan Input: Tambahkan minimal 1 sparepart atau jasa servis.");
