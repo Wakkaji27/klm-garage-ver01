@@ -27,10 +27,23 @@
         </div>
       </div>
 
-      <div id="userHeaderInfo" class="hidden flex items-center gap-3">
+      <div id="userHeaderInfo" class="hidden flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- STATUS & TOMBOL KONEKSI PRINTER BLUETOOTH -->
+        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 gap-1.5">
+          <select id="btPaperWidth" class="bg-slate-900 text-white text-[11px] rounded px-1.5 py-0.5 border border-slate-600">
+            <option value="32">58mm</option>
+            <option value="48">80mm</option>
+          </select>
+          <button type="button" onclick="connectBluetoothPrinter()" id="btnBtStatus" class="text-xs font-bold px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 flex items-center gap-1">
+            <span id="btDot" class="w-2 h-2 rounded-full bg-red-500 inline-block"></span>
+            <span id="btLabel">Hubungkan Printer BT</span>
+          </button>
+        </div>
+
         <button onclick="switchTab('stok')" id="badgeStokMenipis" class="hidden bg-amber-500/20 border border-amber-400 text-amber-300 text-xs px-3 py-1.5 rounded-full font-semibold animate-pulse">
           ⚠️ <span id="countStokMenipis">0</span> Stok Menipis
         </button>
+
         <div class="text-right text-xs">
           <div id="lblUserName" class="font-bold text-white"></div>
           <span id="lblUserRole" class="px-2 py-0.5 rounded bg-red-600 text-[10px] font-bold uppercase"></span>
@@ -46,6 +59,7 @@
         <button onclick="switchTab('riwayat')" id="nav-riwayat" class="py-3 whitespace-nowrap">🚗 Cek Riwayat Nopol</button>
         <button onclick="switchTab('stok')" id="nav-stok" class="py-3 whitespace-nowrap">📦 Stok Sparepart &amp; Jasa</button>
         <button onclick="switchTab('laporan')" id="nav-laporan" class="py-3 whitespace-nowrap">📊 Rekap Omzet &amp; Piutang</button>
+        <button onclick="switchTab('akun')" id="nav-akun" class="py-3 whitespace-nowrap">🔐 Pengaturan Akun</button>
       </div>
     </nav>
   </header>
@@ -64,14 +78,15 @@
   <!-- MAIN CONTENT -->
   <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-grow">
 
-    <!-- SCREEN 0: LOGIN -->
+    <!-- SCREEN 0: LOGIN & SETUP AWAL -->
     <section id="loginSection" class="max-w-md mx-auto mt-10 bg-white p-6 rounded-2xl shadow-md border border-slate-200">
       <h2 class="text-xl font-bold text-center mb-1">Login Staf KLM Garage</h2>
       <p class="text-xs text-center text-slate-500 mb-5">Masukkan Username dan PIN Keamanan 6 Digit</p>
+      
       <form onsubmit="handleLogin(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Username</label>
-          <input type="text" id="loginUsername" required placeholder="Contoh: manager / admin" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-red-600" />
+          <input type="text" id="loginUsername" required placeholder="Default: manager / admin" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-red-600" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Password PIN (6 Digit Angka)</label>
@@ -79,6 +94,24 @@
         </div>
         <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg shadow">Masuk Sistem</button>
       </form>
+
+      <!-- PANEL SETUP PERTAMA KALI (JIKA DATABASE BELUM DI-SETTING) -->
+      <div class="mt-6 pt-4 border-t border-slate-200 text-center">
+        <p class="text-xs text-slate-500 mb-2">Baru pertama kali install &amp; belum ada akun di Google Sheets?</p>
+        <button type="button" onclick="toggleSetupForm()" class="text-xs font-bold text-blue-600 hover:underline">
+          ⚙️ Inisialisasi Database &amp; Buat Akun Manager Pertama
+        </button>
+
+        <form id="firstSetupForm" onsubmit="handleFirstSetup(event)" class="hidden mt-4 text-left bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <div class="text-xs font-bold text-slate-800">Buat Akun Manager &amp; Siapkan Tab Sheets</div>
+          <input type="text" id="setupNama" required placeholder="Nama Lengkap (misal: Wak Kaji)" class="w-full border rounded-lg px-3 py-1.5 text-xs" />
+          <input type="text" id="setupUsername" required placeholder="Username Manager Baru" class="w-full border rounded-lg px-3 py-1.5 text-xs lowercase" />
+          <input type="password" id="setupPin" maxlength="6" pattern="\d{6}" inputmode="numeric" required placeholder="Buat PIN 6 Digit Angka" class="w-full border rounded-lg px-3 py-1.5 text-xs tracking-widest" />
+          <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 rounded-lg text-xs">
+            Simpan &amp; Langsung Masuk
+          </button>
+        </form>
+      </div>
     </section>
 
     <!-- SCREEN 1: TRANSAKSI SPK / INVOICE & DAFTAR TRANSAKSI HARI INI -->
@@ -249,17 +282,20 @@
 
           <!-- TOMBOL TAHAPAN TRANSAKSI -->
           <div class="space-y-2 pt-2">
-            <button type="button" onclick="submitTransaksi('Estimasi/SPK', false)" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2 rounded-lg text-sm">
+            <button type="button" onclick="submitTransaksi('Estimasi/SPK', 'none')" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2 rounded-lg text-sm">
               1. Simpan Estimasi / SPK
             </button>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="submitTransaksi('Invoice', false)" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-xs">
+              <button type="button" onclick="submitTransaksi('Invoice', 'none')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-xs">
                 2A. Simpan Tanpa Cetak
               </button>
-              <button type="button" onclick="submitTransaksi('Invoice', true)" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg text-xs">
+              <button type="button" onclick="submitTransaksi('Invoice', 'auto')" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg text-xs">
                 2B. Simpan &amp; Cetak
               </button>
             </div>
+            <button type="button" onclick="submitTransaksi('Invoice', 'bluetooth')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-lg text-xs">
+              🖨️ Simpan &amp; Cetak Struk Bluetooth
+            </button>
             <button type="button" onclick="openModalCetakSaja()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-lg text-xs border border-slate-600">
               🔒 Cetak Saja (Otorisasi Manager)
             </button>
@@ -415,6 +451,109 @@
         </div>
       </div>
     </section>
+
+    <!-- SCREEN 5: PENGATURAN AKUN (TAMBAH USER & GANTI PIN 6 DIGIT) -->
+    <section id="tab-akun" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- FORM GANTI PIN 6 DIGIT SENDIRI -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="border-b pb-2">
+            <h2 class="font-bold text-lg text-slate-800">Ganti Password PIN Saya</h2>
+            <p class="text-xs text-slate-500">Ubah PIN keamanan 6 digit untuk akun yang sedang login.</p>
+          </div>
+          <form onsubmit="handleGantiPinMandiri(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Username Aktif</label>
+              <input type="text" id="chgMyUsername" readonly class="w-full border rounded-lg px-3 py-2 bg-slate-100 font-bold text-slate-700" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">PIN Lama (6 Digit Angka) *</label>
+              <input type="password" id="chgOldPin" maxlength="6" pattern="\d{6}" inputmode="numeric" required placeholder="••••••" class="w-full border rounded-lg px-3 py-2 tracking-widest text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">PIN Baru (6 Digit Angka) *</label>
+              <input type="password" id="chgNewPin" maxlength="6" pattern="\d{6}" inputmode="numeric" required placeholder="••••••" class="w-full border rounded-lg px-3 py-2 tracking-widest text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Konfirmasi PIN Baru *</label>
+              <input type="password" id="chgConfirmPin" maxlength="6" pattern="\d{6}" inputmode="numeric" required placeholder="••••••" class="w-full border rounded-lg px-3 py-2 tracking-widest text-sm" />
+            </div>
+            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-sm">
+              Simpan PIN Baru
+            </button>
+          </form>
+        </div>
+
+        <!-- FORM TAMBAH USERNAME & PASSWORD BARU (OTORISASI MANAGER) -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="border-b pb-2">
+            <h2 class="font-bold text-lg text-slate-800">Tambah Username &amp; PIN Baru</h2>
+            <p class="text-xs text-slate-500">Memerlukan otorisasi PIN 6 digit akun berjabatan <strong>Manager</strong>.</p>
+          </div>
+          <form onsubmit="handleTambahUser(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Username Baru *</label>
+                <input type="text" id="newUsername" required placeholder="Contoh: kasir2" class="w-full border rounded-lg px-3 py-2 text-sm lowercase" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Jabatan *</label>
+                <select id="newJabatan" class="w-full border rounded-lg px-3 py-2 text-sm bg-white font-semibold">
+                  <option value="Admin">Admin (Kasir)</option>
+                  <option value="Manager">Manager</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Nama Lengkap Staf *</label>
+              <input type="text" id="newNamaLengkap" required placeholder="Nama asli staf" class="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Password PIN Baru (6 Digit Angka) *</label>
+              <input type="password" id="newUserPin" maxlength="6" pattern="\d{6}" inputmode="numeric" required placeholder="••••••" class="w-full border rounded-lg px-3 py-2 tracking-widest text-sm" />
+            </div>
+            <div class="bg-amber-50 p-3 rounded-lg border border-amber-200">
+              <label class="block font-bold text-amber-900 mb-1">🔒 PIN Otorisasi Manager (6 Digit) *</label>
+              <input type="password" id="authMgrPinAddUser" maxlength="6" pattern="\d{6}" inputmode="numeric" required placeholder="Masukkan PIN Manager" class="w-full border border-amber-300 rounded-lg px-3 py-2 tracking-widest text-sm bg-white" />
+            </div>
+            <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg text-sm">
+              + Tambahkan Akun Pengguna
+            </button>
+          </form>
+        </div>
+
+      </div>
+
+      <!-- DAFTAR AKUN TERDAFTAR & RESET PIN OLEH MANAGER -->
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-2">
+          <div>
+            <h3 class="font-bold text-base">Daftar Akun Pengguna Terdaftar</h3>
+            <p class="text-xs text-slate-500">Klik "Muat Daftar User" dengan PIN Manager untuk melihat atau mereset PIN staf.</p>
+          </div>
+          <button type="button" onclick="muatDaftarUserManager()" class="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+            🔄 Muat Daftar User (PIN Manager)
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-left text-slate-700">
+                <th class="p-2.5">User ID</th>
+                <th class="p-2.5">Username</th>
+                <th class="p-2.5">Nama Lengkap</th>
+                <th class="p-2.5">Jabatan</th>
+                <th class="p-2.5 text-center">Aksi Manager</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyDaftarUser" class="divide-y">
+              <tr><td colspan="5" class="p-4 text-center text-slate-400">Klik tombol "Muat Daftar User" di atas untuk menampilkan akun.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- MODAL OTORISASI PIN MANAGER (CETAK SAJA / HAPUS MASSAL) -->
@@ -430,6 +569,13 @@
         <label class="block text-xs font-bold mb-1">PIN Manager (6 Digit Angka) *</label>
         <input type="password" id="inpManagerPin" maxlength="6" inputmode="numeric" placeholder="••••••" class="w-full border rounded-lg px-3 py-2 text-center tracking-widest text-lg font-bold" />
       </div>
+      <div id="boxPrintTarget" class="hidden">
+        <label class="block text-xs font-bold mb-1">Pilih Metode Cetak</label>
+        <select id="printTargetMode" class="w-full border rounded-lg px-3 py-2 text-xs font-bold">
+          <option value="bluetooth">🖨️ Cetak via Printer Bluetooth (Thermal)</option>
+          <option value="pdf">📄 Buka PDF Ukuran A4 (Google Drive)</option>
+        </select>
+      </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModalManager()" class="px-4 py-2 text-xs font-bold bg-slate-200 rounded-lg">Batal</button>
         <button id="btnConfirmManager" class="px-4 py-2 text-xs font-bold bg-red-600 text-white rounded-lg">Verifikasi &amp; Lanjutkan</button>
@@ -444,14 +590,17 @@
 
   <script>
     // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbxrOh1SHht7Zg4ycHquH_NW7cIPJF263JjRyeYstG_pIBZyJysxpUuIYvT-lgH9cEI2/exec";
+    const GAS_URL = "PASTE_URL_WEB_APP_GAS_ANDA_DISINI";
 
     let currentUser = null;
     let appData = { mekanik: [], sparepart: [], transaksi_hari_ini: [], daftar_piutang: [], today: "" };
     let cart = [];
     let selectedTrxIds = new Set();
 
-    // Registrasi Service Worker PWA
+    // STATE WEB BLUETOOTH PRINTER
+    let btDevice = null;
+    let btCharacteristic = null;
+
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
@@ -472,6 +621,9 @@
     }
 
     async function callApi(action, payload = {}) {
+      if (!GAS_URL || GAS_URL.includes("PASTE_URL")) {
+        throw new Error("URL Web App Google Apps Script (GAS_URL) belum diisi pada file index.html!");
+      }
       setLoading(true);
       try {
         const res = await fetch(GAS_URL, {
@@ -486,21 +638,205 @@
       }
     }
 
-    // LOGIN & LOGOUT
+    // =========================================================================
+    // MODUL WEB BLUETOOTH THERMAL PRINTER (ESC/POS 58mm & 80mm)
+    // =========================================================================
+    async function connectBluetoothPrinter() {
+      if (!navigator.bluetooth) {
+        return showAlert("Browser tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android/Desktop.");
+      }
+      try {
+        setLoading(true, "Mencari perangkat printer Bluetooth...");
+        btDevice = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [
+            "000018f0-0000-1000-8000-00805f9b34fb",
+            "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+            "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+            "0000ff00-0000-1000-8000-00805f9b34fb"
+          ]
+        });
+
+        btDevice.addEventListener("gattserverdisconnected", updateBtStatusUI);
+        const server = await btDevice.gatt.connect();
+        const services = await server.getPrimaryServices();
+
+        btCharacteristic = null;
+        for (const service of services) {
+          const chars = await service.getCharacteristics();
+          for (const char of chars) {
+            if (char.properties.write || char.properties.writeWithoutResponse) {
+              btCharacteristic = char;
+              break;
+            }
+          }
+          if (btCharacteristic) break;
+        }
+
+        if (!btCharacteristic) {
+          throw new Error("Karakteristik write printer tidak ditemukan.");
+        }
+
+        updateBtStatusUI();
+        showAlert(`Printer Bluetooth terhubung: ${btDevice.name || "Thermal Printer"}`, "success");
+      } catch (err) {
+        showAlert("Gagal menghubungkan Bluetooth: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function updateBtStatusUI() {
+      const connected = btDevice && btDevice.gatt && btDevice.gatt.connected && btCharacteristic;
+      const dot = document.getElementById("btDot");
+      const label = document.getElementById("btLabel");
+      if (connected) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 inline-block";
+        label.textContent = btDevice.name ? btDevice.name.slice(0, 14) : "BT Terhubung";
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-red-500 inline-block";
+        label.textContent = "Hubungkan Printer BT";
+      }
+    }
+
+    function formatLineLR(left, right, width) {
+      const l = String(left);
+      const r = String(right);
+      const spaceCount = width - l.length - r.length;
+      if (spaceCount >= 1) return l + " ".repeat(spaceCount) + r + "\n";
+      return l.slice(0, width - r.length - 1) + " " + r + "\n";
+    }
+
+    function buildEscPosReceipt(trx) {
+      const width = Number(document.getElementById("btPaperWidth").value || 32);
+      const lineDash = "-".repeat(width) + "\n";
+      const lineEq = "=".repeat(width) + "\n";
+
+      const ESC = "\x1B";
+      const GS = "\x1D";
+      const INIT = ESC + "@";
+      const ALIGN_CENTER = ESC + "a\x01";
+      const ALIGN_LEFT = ESC + "a\x00";
+      const BOLD_ON = ESC + "E\x01";
+      const BOLD_OFF = ESC + "E\x00";
+      const DOUBLE_HEIGHT = GS + "!\x01";
+      const NORMAL_SIZE = GS + "!\x00";
+
+      let out = INIT;
+      out += ALIGN_CENTER + BOLD_ON + DOUBLE_HEIGHT + "KLM GARAGE\n" + NORMAL_SIZE + BOLD_OFF;
+      out += "Auto Service & Sparepart\n";
+      out += lineEq;
+
+      out += ALIGN_LEFT;
+      out += `No     : ${trx.no_invoice || trx.id_spk}\n`;
+      out += `Tgl    : ${trx.tanggal_masuk || appData.today}\n`;
+      out += `Nopol  : ${trx.nopol} (${trx.tahun_mobil})\n`;
+      out += `Mobil  : ${trx.merek_tipe_mobil}\n`;
+      out += `Odo    : ${Number(trx.kilometer).toLocaleString("id-ID")} KM\n`;
+      out += `Pelang : ${trx.nama_pelanggan}\n`;
+      out += `Mekanik: ${trx.nama_mekanik}\n`;
+      out += lineDash;
+
+      (trx.items || []).forEach(it => {
+        out += `${it.nama_item}\n`;
+        const qtyHarga = `${it.qty} x ${Number(it.harga_satuan).toLocaleString("id-ID")}`;
+        const sub = Number(it.qty * it.harga_satuan).toLocaleString("id-ID");
+        out += formatLineLR(qtyHarga, sub, width);
+      });
+
+      out += lineDash;
+      out += formatLineLR("Subtotal", Number(trx.subtotal).toLocaleString("id-ID"), width);
+      if (Number(trx.nominal_diskon) > 0) {
+        out += formatLineLR("Diskon", "-" + Number(trx.nominal_diskon).toLocaleString("id-ID"), width);
+      }
+      if (Number(trx.nominal_ppn) > 0) {
+        out += formatLineLR(`PPN (${trx.persen_ppn}%)`, Number(trx.nominal_ppn).toLocaleString("id-ID"), width);
+      }
+      out += BOLD_ON + formatLineLR("GRAND TOTAL", "Rp " + Number(trx.grand_total).toLocaleString("id-ID"), width) + BOLD_OFF;
+      out += lineDash;
+      out += formatLineLR("Metode", trx.metode_bayar, width);
+      out += formatLineLR("Dibayar", "Rp " + Number(trx.total_dibayar).toLocaleString("id-ID"), width);
+      if (Number(trx.sisa_piutang) > 0) {
+        out += BOLD_ON + formatLineLR("Sisa Piutang", "Rp " + Number(trx.sisa_piutang).toLocaleString("id-ID"), width) + BOLD_OFF;
+      }
+      out += formatLineLR("Status", trx.status_piutang, width);
+      out += lineEq;
+
+      out += ALIGN_CENTER + "Terima Kasih Atas Kunjungan Anda\n";
+      out += "copyright @2026 by Wak Kaji\n\n\n";
+      return out;
+    }
+
+    async function printViaBluetooth(trxObj) {
+      if (!btDevice || !btDevice.gatt || !btDevice.gatt.connected || !btCharacteristic) {
+        await connectBluetoothPrinter();
+        if (!btCharacteristic) return;
+      }
+      try {
+        setLoading(true, "Mencetak struk ke printer Bluetooth...");
+        const receiptText = buildEscPosReceipt(trxObj);
+        const encoder = new TextEncoder();
+        const bytes = encoder.encode(receiptText);
+
+        const chunkSize = 100;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const chunk = bytes.slice(i, i + chunkSize);
+          if (btCharacteristic.properties.writeWithoutResponse) {
+            await btCharacteristic.writeValueWithoutResponse(chunk);
+          } else {
+            await btCharacteristic.writeValue(chunk);
+          }
+          await new Promise(r => setTimeout(r, 30));
+        }
+        showAlert("Struk berhasil dicetak ke printer Bluetooth!", "success");
+      } catch (err) {
+        showAlert("Gagal mencetak via Bluetooth: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // =========================================================================
+    // LOGIN, SETUP AWAL & LOGOUT
+    // =========================================================================
+    function enterAppSession(userObj) {
+      currentUser = userObj;
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("userHeaderInfo").classList.remove("hidden");
+      document.getElementById("mainNav").classList.remove("hidden");
+      document.getElementById("lblUserName").textContent = currentUser.nama_lengkap;
+      document.getElementById("lblUserRole").textContent = currentUser.jabatan;
+      switchTab("transaksi");
+    }
+
     async function handleLogin(e) {
       e.preventDefault();
       const username = document.getElementById("loginUsername").value.trim();
       const pin = document.getElementById("loginPin").value.trim();
       try {
-        currentUser = await callApi("login", { username, pin });
-        document.getElementById("loginSection").classList.add("hidden");
-        document.getElementById("userHeaderInfo").classList.remove("hidden");
-        document.getElementById("mainNav").classList.remove("hidden");
-        document.getElementById("lblUserName").textContent = currentUser.nama_lengkap;
-        document.getElementById("lblUserRole").textContent = currentUser.jabatan;
-        switchTab("transaksi");
+        const user = await callApi("login", { username, pin });
+        enterAppSession(user);
         await loadDashboard();
         showAlert(`Selamat datang, ${currentUser.nama_lengkap}!`, "success");
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    function toggleSetupForm() {
+      document.getElementById("firstSetupForm").classList.toggle("hidden");
+    }
+
+    async function handleFirstSetup(e) {
+      e.preventDefault();
+      const nama_lengkap = document.getElementById("setupNama").value.trim();
+      const username = document.getElementById("setupUsername").value.trim();
+      const pin = document.getElementById("setupPin").value.trim();
+      try {
+        const user = await callApi("initSetup", { username, nama_lengkap, pin });
+        enterAppSession(user);
+        await loadDashboard();
+        showAlert("Database Google Sheets berhasil disiapkan & Anda masuk sebagai Manager!", "success");
       } catch (err) {
         showAlert(err.message);
       }
@@ -512,20 +848,127 @@
     }
 
     function switchTab(tabName) {
-      ["transaksi", "riwayat", "stok", "laporan"].forEach(t => {
+      ["transaksi", "riwayat", "stok", "laporan", "akun"].forEach(t => {
         document.getElementById(`tab-${t}`).classList.add("hidden");
         document.getElementById(`nav-${t}`).classList.remove("tab-active");
       });
       document.getElementById(`tab-${tabName}`).classList.remove("hidden");
       document.getElementById(`nav-${tabName}`).classList.add("tab-active");
+
+      if (tabName === "akun" && currentUser) {
+        document.getElementById("chgMyUsername").value = currentUser.username;
+      }
     }
 
+    // =========================================================================
+    // MANAJEMEN AKUN (GANTI PIN SENDIRI, TAMBAH USER BARU, RESET PIN STAF)
+    // =========================================================================
+    async function handleGantiPinMandiri(e) {
+      e.preventDefault();
+      const username = document.getElementById("chgMyUsername").value.trim();
+      const oldPin = document.getElementById("chgOldPin").value.trim();
+      const newPin = document.getElementById("chgNewPin").value.trim();
+      const confirmPin = document.getElementById("chgConfirmPin").value.trim();
+
+      if (newPin !== confirmPin) {
+        return showAlert("Konfirmasi PIN baru tidak cocok!");
+      }
+      if (oldPin === newPin) {
+        return showAlert("PIN baru tidak boleh sama dengan PIN lama.");
+      }
+
+      try {
+        const res = await callApi("changePassword", {
+          username: username,
+          old_pin: oldPin,
+          new_pin: newPin
+        });
+        e.target.reset();
+        document.getElementById("chgMyUsername").value = currentUser.username;
+        showAlert(res.message, "success");
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    async function handleTambahUser(e) {
+      e.preventDefault();
+      const username = document.getElementById("newUsername").value.trim();
+      const nama_lengkap = document.getElementById("newNamaLengkap").value.trim();
+      const jabatan = document.getElementById("newJabatan").value;
+      const pin = document.getElementById("newUserPin").value.trim();
+      const manager_pin = document.getElementById("authMgrPinAddUser").value.trim();
+
+      try {
+        const res = await callApi("addUser", {
+          data: { username, nama_lengkap, jabatan, pin },
+          manager_pin: manager_pin
+        });
+        e.target.reset();
+        showAlert(res.message, "success");
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    async function muatDaftarUserManager() {
+      const mgrPin = prompt("Masukkan PIN Manager (6 Digit Angka) untuk melihat daftar pengguna:");
+      if (!mgrPin) return;
+
+      try {
+        const users = await callApi("getUsers", { requester_pin: mgrPin.trim() });
+        document.getElementById("tbodyDaftarUser").innerHTML = users.map(u => `
+          <tr>
+            <td class="p-2.5 font-bold">${u.user_id}</td>
+            <td class="p-2.5 font-semibold">${u.username}</td>
+            <td class="p-2.5">${u.nama_lengkap}</td>
+            <td class="p-2.5">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${u.jabatan === 'Manager' ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-800'}">
+                ${u.jabatan}
+              </span>
+            </td>
+            <td class="p-2.5 text-center">
+              <button onclick="resetPinStaf('${u.username}')" class="bg-amber-500 hover:bg-amber-600 text-slate-900 px-2.5 py-1 rounded font-bold text-[11px]">
+                Reset PIN
+              </button>
+            </td>
+          </tr>
+        `).join("");
+        showAlert("Daftar akun pengguna berhasil dimuat.", "success");
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    async function resetPinStaf(targetUsername) {
+      const newPin = prompt(`Masukkan PIN 6 Digit BARU untuk akun "${targetUsername}":`);
+      if (!newPin) return;
+      if (!/^\d{6}$/.test(newPin.trim())) {
+        return showAlert("PIN baru harus tepat 6 digit angka!");
+      }
+      const mgrPin = prompt("Masukkan PIN Manager (6 Digit Angka) untuk konfirmasi:");
+      if (!mgrPin) return;
+
+      try {
+        const res = await callApi("changePassword", {
+          username: targetUsername,
+          new_pin: newPin.trim(),
+          manager_pin: mgrPin.trim()
+        });
+        showAlert(res.message, "success");
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    // =========================================================================
+    // LOAD DASHBOARD DATA
+    // =========================================================================
     async function loadDashboard() {
       appData = await callApi("getDashboardData");
       document.getElementById("lblTodayDate").textContent = appData.today;
       document.getElementById("fltTanggal").value = appData.today;
 
-      // Badge peringatan stok menipis
       const badge = document.getElementById("badgeStokMenipis");
       if (appData.stok_menipis_count > 0) {
         document.getElementById("countStokMenipis").textContent = appData.stok_menipis_count;
@@ -534,15 +977,12 @@
         badge.classList.add("hidden");
       }
 
-      // Dropdown Mekanik
       document.getElementById("inpMekanik").innerHTML = appData.mekanik
         .map(m => `<option value="${m.nama_mekanik}">${m.nama_mekanik} (${m.spesialisasi})</option>`).join("");
 
-      // Dropdown Sparepart & Jasa
       document.getElementById("selectItem").innerHTML = appData.sparepart
         .map(s => `<option value="${s.kode_item}">[${s.kategori}] ${s.nama_item} - Rp ${Number(s.harga_jual).toLocaleString("id-ID")} ${s.kategori === 'Sparepart' ? '(Stok: ' + s.stok_tersedia + ')' : ''}</option>`).join("");
 
-      // Rekap Omzet & Piutang
       document.getElementById("cardOmzetHarian").textContent = "Rp " + Number(appData.omzet_harian).toLocaleString("id-ID");
       document.getElementById("cardOmzetBulanan").textContent = "Rp " + Number(appData.omzet_bulanan).toLocaleString("id-ID");
       document.getElementById("cardTotalPiutang").textContent = "Rp " + Number(appData.total_piutang).toLocaleString("id-ID");
@@ -552,7 +992,9 @@
       renderPiutangTable();
     }
 
-    // CART & KALKULASI
+    // =========================================================================
+    // CART, KALKULASI & TRANSAKSI SPK / INVOICE
+    // =========================================================================
     function addItemToCart() {
       const kode = document.getElementById("selectItem").value;
       const qty = Number(document.getElementById("inpQty").value);
@@ -614,7 +1056,6 @@
       return { subtotal, nomDiskon, nomPpn, grandTotal: dpp + nomPpn };
     }
 
-    // LOGIKA UANG PAS AKTIF HANYA SAAT TUNAI, NONAKTIF SAAT NON TUNAI & GABUNGAN
     function handleMetodeBayarChange() {
       const metode = document.getElementById("metodeBayar").value;
       const boxTunai = document.getElementById("boxTunai");
@@ -629,13 +1070,13 @@
       } else if (metode === "QRIS" || metode === "Transfer") {
         boxTunai.classList.add("hidden");
         boxNonTunai.classList.remove("hidden");
-        btnUangPas.disabled = true; // Nonaktif untuk Non Tunai
+        btnUangPas.disabled = true;
         document.getElementById("nomTunai").value = 0;
         document.getElementById("kanalNonTunai").value = metode === "QRIS" ? "QRIS" : "Transfer Bank";
       } else if (metode === "Gabungan") {
         boxTunai.classList.remove("hidden");
         boxNonTunai.classList.remove("hidden");
-        btnUangPas.disabled = true; // Nonaktif untuk Gabungan
+        btnUangPas.disabled = true;
       } else {
         boxTunai.classList.add("hidden");
         boxNonTunai.classList.add("hidden");
@@ -672,16 +1113,15 @@
       document.getElementById("boxJatuhTempo").classList.toggle("hidden", sisa === 0);
     }
 
-    // VALIDASI & SIMPAN TRANSAKSI
-    async function submitTransaksi(tahap, cetakLangsung) {
-      const nopol = document.getElementById("inpNopol").value.trim();
+    async function submitTransaksi(tahap, printMode) {
+      const nopol = document.getElementById("inpNopol").value.trim().toUpperCase();
       const nama = document.getElementById("inpNama").value.trim();
       const wa = document.getElementById("inpWa").value.trim();
       const mobil = document.getElementById("inpMobil").value.trim();
       const tahun = document.getElementById("inpTahun").value;
       const km = document.getElementById("inpKm").value;
+      const mekanik = document.getElementById("inpMekanik").value;
 
-      // Alert peringatan kesalahan input
       if (!nopol || !nama || !wa || !mobil || !tahun || !km) {
         return showAlert("Input Tidak Lengkap! Harap isi semua data wajib pelanggan & kendaraan.");
       }
@@ -701,6 +1141,9 @@
         return showAlert("Kesalahan Input: Nominal Non Tunai tidak boleh melebihi Grand Total.");
       }
 
+      const nomTunaiFinal = Math.min(tunai, grandTotal);
+      const totalDibayarFinal = nomTunaiFinal + nonTunai;
+
       try {
         const res = await callApi("saveTransaksi", {
           data: {
@@ -709,7 +1152,7 @@
             tahap_transaksi: tahap,
             nopol, nama_pelanggan: nama, no_wa: wa,
             merek_tipe_mobil: mobil, tahun_mobil: tahun, kilometer: km,
-            nama_mekanik: document.getElementById("inpMekanik").value,
+            nama_mekanik: mekanik,
             items: cart,
             subtotal,
             tipe_diskon: document.getElementById("tipeDiskon").value,
@@ -719,7 +1162,7 @@
             nominal_ppn: nomPpn,
             grand_total: grandTotal,
             metode_bayar: metode,
-            nominal_tunai: Math.min(tunai, grandTotal),
+            nominal_tunai: nomTunaiFinal,
             nominal_non_tunai: nonTunai,
             kanal_non_tunai: document.getElementById("kanalNonTunai").value,
             jatuh_tempo: document.getElementById("jatuhTempo").value,
@@ -728,9 +1171,31 @@
         });
 
         showAlert(`Berhasil menyimpan ${tahap} (${res.no_invoice || res.id_spk})!`, "success");
-        if (cetakLangsung && res.pdf_url) {
-          window.open(res.pdf_url, "_blank");
+
+        const trxPrintData = {
+          id_spk: res.id_spk,
+          no_invoice: res.no_invoice,
+          tanggal_masuk: appData.today,
+          nopol, nama_pelanggan: nama, merek_tipe_mobil: mobil,
+          tahun_mobil: tahun, kilometer: km, nama_mekanik: mekanik,
+          items: [...cart],
+          subtotal, nominal_diskon: nomDiskon,
+          persen_ppn: Number(document.getElementById("persenPpn").value || 0),
+          nominal_ppn: nomPpn, grand_total: grandTotal,
+          metode_bayar: metode, total_dibayar: totalDibayarFinal,
+          sisa_piutang: res.sisa_piutang, status_piutang: res.status_piutang
+        };
+
+        if (printMode === "bluetooth") {
+          await printViaBluetooth(trxPrintData);
+        } else if (printMode === "auto") {
+          if (btDevice && btDevice.gatt && btDevice.gatt.connected) {
+            await printViaBluetooth(trxPrintData);
+          } else if (res.pdf_url) {
+            window.open(res.pdf_url, "_blank");
+          }
         }
+
         resetFormTransaksi();
         await loadDashboard();
       } catch (err) {
@@ -768,22 +1233,33 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    // FITUR CETAK SAJA (OTORISASI MANAGER)
+    // FITUR CETAK SAJA (OTORISASI MANAGER + PILIH BLUETOOTH / PDF A4)
     function openModalCetakSaja() {
       const idSpk = document.getElementById("trxIdSpk").value;
-      if (!idSpk) return showAlert("Pilih transaksi SPK/Invoice dari tabel hari ini terlebih dahulu untuk Cetak Saja.");
+      if (!idSpk) return showAlert("Klik tombol 'Buka' pada transaksi di tabel hari ini terlebih dahulu untuk Cetak Saja.");
+      const trx = appData.transaksi_hari_ini.find(t => t.id_spk === idSpk);
+
       document.getElementById("modalTitle").textContent = "Otorisasi Cetak Saja";
       document.getElementById("modalDesc").textContent = `Masukkan PIN Manager 6 digit untuk mencetak dokumen ${idSpk}.`;
       document.getElementById("boxAlasanHapus").classList.add("hidden");
+      document.getElementById("boxPrintTarget").classList.remove("hidden");
       document.getElementById("inpManagerPin").value = "";
       document.getElementById("modalManager").classList.remove("hidden");
 
       document.getElementById("btnConfirmManager").onclick = async () => {
         try {
           const pin = document.getElementById("inpManagerPin").value;
+          const target = document.getElementById("printTargetMode").value;
           const res = await callApi("approvePrintOnly", { id_spk: idSpk, manager_pin: pin });
           closeModalManager();
-          window.open(res.pdf_url, "_blank");
+
+          if (target === "bluetooth" && trx) {
+            await printViaBluetooth(trx);
+          } else if (res.pdf_url) {
+            window.open(res.pdf_url, "_blank");
+          } else {
+            showAlert("PDF belum dibuat. Simpan transaksi sebagai Invoice terlebih dahulu.");
+          }
         } catch (err) {
           showAlert(err.message);
         }
@@ -816,10 +1292,10 @@
           <td class="p-2.5 text-right font-bold">Rp ${Number(t.grand_total).toLocaleString("id-ID")}</td>
           <td class="p-2.5">${t.status_piutang}</td>
           <td class="p-2.5 text-center space-x-1">
-            <button onclick="editSpkToInvoice('${t.id_spk}')" class="bg-slate-800 text-white px-2 py-1 rounded text-[11px]">Buka</button>
+            <button onclick="editSpkToInvoice('${t.id_spk}')" class="bg-slate-800 text-white px-2.5 py-1 rounded text-[11px] font-semibold">Buka</button>
           </td>
         </tr>
-      `).join("");
+      `).join("") || `<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada transaksi hari ini.</td></tr>`;
     }
 
     function toggleSelectTrx(id, checkbox) {
@@ -840,6 +1316,7 @@
       document.getElementById("modalTitle").textContent = `Hapus ${selectedTrxIds.size} Transaksi Terpilih`;
       document.getElementById("modalDesc").textContent = "Tindakan ini akan menghapus transaksi & mengembalikan stok sparepart. Wajib PIN Manager 6 digit.";
       document.getElementById("boxAlasanHapus").classList.remove("hidden");
+      document.getElementById("boxPrintTarget").classList.add("hidden");
       document.getElementById("inpAlasanHapus").value = "";
       document.getElementById("inpManagerPin").value = "";
       document.getElementById("modalManager").classList.remove("hidden");
@@ -864,7 +1341,9 @@
       document.getElementById("modalManager").classList.add("hidden");
     }
 
+    // =========================================================================
     // RIWAYAT NOMOR POLISI
+    // =========================================================================
     async function autoFillNopol() {
       const nopol = document.getElementById("inpNopol").value.trim();
       if (!nopol) return showAlert("Masukkan Nomor Polisi terlebih dahulu.");
@@ -910,7 +1389,9 @@
       }
     }
 
-    // STOK SPAREPART
+    // =========================================================================
+    // STOK SPAREPART & REKAP PIUTANG
+    // =========================================================================
     async function simpanStokBaru(e) {
       e.preventDefault();
       try {
