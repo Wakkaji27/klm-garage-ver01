@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KLM Garage - Sistem Manajemen Bengkel Mobil</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#dc2626" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #f1f5f9; font-family: 'Segoe UI', system-ui, sans-serif; }
+    .tab-active { border-bottom: 3px solid #dc2626; color: #dc2626; font-weight: 700; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+
+  <!-- HEADER KLM GARAGE -->
+  <header class="bg-slate-900 text-white shadow-lg border-b-4 border-red-600 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-red-600 p-2 rounded-lg font-black text-xl tracking-wider">KLM</div>
+        <div>
+          <h1 class="text-xl md:text-2xl font-extrabold tracking-tight leading-none">
+            KLM <span class="text-red-500">GARAGE</span>
+          </h1>
+          <p class="text-xs text-slate-400">Auto Service, Sparepart &amp; POS System</p>
+        </div>
+      </div>
+
+      <div id="userHeaderInfo" class="hidden flex items-center gap-3">
+        <button onclick="switchTab('stok')" id="badgeStokMenipis" class="hidden bg-amber-500/20 border border-amber-400 text-amber-300 text-xs px-3 py-1.5 rounded-full font-semibold animate-pulse">
+          ⚠️ <span id="countStokMenipis">0</span> Stok Menipis
+        </button>
+        <div class="text-right text-xs">
+          <div id="lblUserName" class="font-bold text-white"></div>
+          <span id="lblUserRole" class="px-2 py-0.5 rounded bg-red-600 text-[10px] font-bold uppercase"></span>
+        </div>
+        <button onclick="logout()" class="bg-slate-700 hover:bg-slate-600 text-xs px-3 py-1.5 rounded">Keluar</button>
+      </div>
+    </div>
+
+    <!-- NAVIGASI TABS -->
+    <nav id="mainNav" class="hidden bg-slate-800 border-t border-slate-700">
+      <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-6 text-sm text-slate-300">
+        <button onclick="switchTab('transaksi')" id="nav-transaksi" class="py-3 whitespace-nowrap tab-active">🧾 Kasir &amp; SPK/Invoice</button>
+        <button onclick="switchTab('riwayat')" id="nav-riwayat" class="py-3 whitespace-nowrap">🚗 Cek Riwayat Nopol</button>
+        <button onclick="switchTab('stok')" id="nav-stok" class="py-3 whitespace-nowrap">📦 Stok Sparepart &amp; Jasa</button>
+        <button onclick="switchTab('laporan')" id="nav-laporan" class="py-3 whitespace-nowrap">📊 Rekap Omzet &amp; Piutang</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ALERT BANNER GLOBAL -->
+  <div id="alertBox" class="hidden fixed top-20 right-4 z-50 max-w-md p-4 rounded-lg shadow-xl border-l-4 text-sm font-medium transition-all"></div>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center">
+    <div class="bg-white px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 font-semibold text-slate-800">
+      <div class="w-5 h-5 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+      <span id="loadingText">Memproses data ke Google Sheets...</span>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-grow">
+
+    <!-- SCREEN 0: LOGIN -->
+    <section id="loginSection" class="max-w-md mx-auto mt-10 bg-white p-6 rounded-2xl shadow-md border border-slate-200">
+      <h2 class="text-xl font-bold text-center mb-1">Login Staf KLM Garage</h2>
+      <p class="text-xs text-center text-slate-500 mb-5">Masukkan Username dan PIN Keamanan 6 Digit</p>
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Username</label>
+          <input type="text" id="loginUsername" required placeholder="Contoh: manager / admin" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-red-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Password PIN (6 Digit Angka)</label>
+          <input type="password" id="loginPin" maxlength="6" pattern="\d{6}" inputmode="numeric" required placeholder="••••••" class="w-full border rounded-lg px-3 py-2 text-sm tracking-widest focus:outline-red-600" />
+        </div>
+        <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg shadow">Masuk Sistem</button>
+      </form>
+    </section>
+
+    <!-- SCREEN 1: TRANSAKSI SPK / INVOICE & DAFTAR TRANSAKSI HARI INI -->
+    <section id="tab-transaksi" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- FORM INPUT PELANGGAN & ITEM -->
+        <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex justify-between items-center border-b pb-3">
+            <h2 class="font-bold text-lg text-slate-800" id="formTitle">Buat Estimasi / SPK Baru</h2>
+            <button type="button" onclick="resetFormTransaksi()" class="text-xs bg-slate-200 hover:bg-slate-300 px-3 py-1 rounded font-semibold">+ Form Baru</button>
+          </div>
+
+          <input type="hidden" id="trxIdSpk" />
+          <input type="hidden" id="trxNoInvoice" />
+
+          <!-- DATA WAJIB PELANGGAN -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Nomor Polisi *</label>
+              <div class="flex gap-1">
+                <input type="text" id="inpNopol" placeholder="L 1234 AB" class="w-full border rounded-lg px-3 py-2 text-sm uppercase font-bold" />
+                <button type="button" onclick="autoFillNopol()" class="bg-slate-800 text-white px-2.5 rounded-lg text-xs" title="Cek Data Mobil">Cari</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Nama Pelanggan *</label>
+              <input type="text" id="inpNama" placeholder="Nama pemilik mobil" class="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">No. WhatsApp *</label>
+              <input type="tel" id="inpWa" placeholder="08123456789" class="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Merek / Tipe Mobil *</label>
+              <input type="text" id="inpMobil" placeholder="Honda Brio RS" class="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tahun Mobil *</label>
+              <input type="number" id="inpTahun" placeholder="2022" class="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Kilometer (Odometer) *</label>
+              <input type="number" id="inpKm" placeholder="45000" class="w-full border rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-bold text-slate-600 mb-1">Nama Mekanik yang Menangani *</label>
+              <select id="inpMekanik" class="w-full border rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+          </div>
+
+          <!-- TAMBAH ITEM SPAREPART / JASA -->
+          <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+            <label class="block text-xs font-bold text-slate-700">Tambah Sparepart / Jasa Servis</label>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2">
+              <select id="selectItem" class="w-full sm:w-2/3 border rounded-lg px-3 py-2 text-sm bg-white"></select>
+              <input type="number" id="inpQty" value="1" min="1" class="w-24 border rounded-lg px-3 py-2 text-sm text-center" />
+              <button type="button" onclick="addItemToCart()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap">+ Tambah</button>
+            </div>
+          </div>
+
+          <!-- TABEL KERANJANG ITEM -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-left text-xs uppercase text-slate-600">
+                  <th class="p-2">Item</th>
+                  <th class="p-2 text-center">Qty</th>
+                  <th class="p-2 text-right">Harga</th>
+                  <th class="p-2 text-right">Subtotal</th>
+                  <th class="p-2 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="cartBody" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- PANEL KALKULASI, DISKON, PPN, PEMBAYARAN & AKSI -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <h3 class="font-bold text-base border-b pb-2">Pembayaran &amp; Finalisasi</h3>
+
+          <div class="flex justify-between text-sm">
+            <span>Subtotal</span>
+            <span id="lblSubtotal" class="font-bold">Rp 0</span>
+          </div>
+
+          <!-- DISKON (PERSEN / NOMINAL) -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tipe Diskon</label>
+              <select id="tipeDiskon" onchange="recalculate()" class="w-full border rounded-lg px-2 py-1.5 text-sm">
+                <option value="Tidak Ada">Tidak Ada</option>
+                <option value="Persen">Persen (%)</option>
+                <option value="Nominal">Nominal (Rp)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Nilai Diskon</label>
+              <input type="number" id="nilaiDiskon" value="0" min="0" oninput="recalculate()" class="w-full border rounded-lg px-2 py-1.5 text-sm text-right" />
+            </div>
+          </div>
+
+          <!-- PAJAK PPN -->
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-bold text-slate-600">Pajak PPN (%)</label>
+            <input type="number" id="persenPpn" value="0" min="0" max="100" oninput="recalculate()" class="w-24 border rounded-lg px-2 py-1 text-sm text-right" />
+          </div>
+
+          <div class="bg-slate-900 text-white p-3 rounded-lg flex justify-between items-center">
+            <span class="text-xs uppercase font-bold text-slate-300">Grand Total</span>
+            <span id="lblGrandTotal" class="text-xl font-black text-amber-400">Rp 0</span>
+          </div>
+
+          <!-- METODE PEMBAYARAN -->
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Metode Pembayaran</label>
+            <select id="metodeBayar" onchange="handleMetodeBayarChange()" class="w-full border rounded-lg px-3 py-2 text-sm font-semibold">
+              <option value="Tunai">Tunai</option>
+              <option value="QRIS">Non Tunai - QRIS</option>
+              <option value="Transfer">Non Tunai - Transfer</option>
+              <option value="Gabungan">Pembayaran Gabungan (Tunai + Non Tunai)</option>
+              <option value="Belum Bayar">Belum Bayar (Piutang / Tempo)</option>
+            </select>
+          </div>
+
+          <!-- INPUT TUNAI & TOMBOL UANG PAS -->
+          <div id="boxTunai" class="space-y-1">
+            <div class="flex justify-between items-center">
+              <label class="text-xs font-bold text-slate-600">Nominal Tunai (Rp)</label>
+              <button type="button" id="btnUangPas" onclick="setUangPas()" class="bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs px-2.5 py-1 rounded font-bold">
+                Uang Pas
+              </button>
+            </div>
+            <input type="number" id="nomTunai" value="0" min="0" oninput="recalculate()" class="w-full border rounded-lg px-3 py-2 text-sm text-right font-bold" />
+          </div>
+
+          <!-- INPUT NON TUNAI -->
+          <div id="boxNonTunai" class="hidden space-y-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Kanal Non Tunai</label>
+              <select id="kanalNonTunai" class="w-full border rounded-lg px-2 py-1.5 text-sm">
+                <option value="QRIS">QRIS</option>
+                <option value="Transfer Bank">Transfer Bank</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Nominal Non Tunai (Rp)</label>
+              <input type="number" id="nomNonTunai" value="0" min="0" oninput="recalculate()" class="w-full border rounded-lg px-3 py-2 text-sm text-right font-bold" />
+            </div>
+          </div>
+
+          <!-- INFO SISA PIUTANG / DP & JATUH TEMPO -->
+          <div class="bg-slate-50 p-3 rounded-lg border text-xs space-y-1.5">
+            <div class="flex justify-between">
+              <span>Sisa Piutang / Kurang Bayar:</span>
+              <span id="lblSisaPiutang" class="font-bold text-red-600">Rp 0</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Status:</span>
+              <span id="lblStatusPiutang" class="font-bold">Belum Ada Pembayaran</span>
+            </div>
+            <div id="boxJatuhTempo" class="hidden pt-1">
+              <label class="block font-bold text-slate-600 mb-1">Tanggal Jatuh Tempo Piutang</label>
+              <input type="date" id="jatuhTempo" class="w-full border rounded px-2 py-1" />
+            </div>
+          </div>
+
+          <!-- TOMBOL TAHAPAN TRANSAKSI -->
+          <div class="space-y-2 pt-2">
+            <button type="button" onclick="submitTransaksi('Estimasi/SPK', false)" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2 rounded-lg text-sm">
+              1. Simpan Estimasi / SPK
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="submitTransaksi('Invoice', false)" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-xs">
+                2A. Simpan Tanpa Cetak
+              </button>
+              <button type="button" onclick="submitTransaksi('Invoice', true)" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg text-xs">
+                2B. Simpan &amp; Cetak
+              </button>
+            </div>
+            <button type="button" onclick="openModalCetakSaja()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-lg text-xs border border-slate-600">
+              🔒 Cetak Saja (Otorisasi Manager)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DAFTAR TRANSAKSI HARI INI + FILTER + HAPUS MASSAL MAX 5 -->
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
+          <div>
+            <h3 class="font-bold text-lg">Transaksi Hari Ini (<span id="lblTodayDate"></span>)</h3>
+            <p class="text-xs text-slate-500">Hanya menampilkan transaksi hari ini. Maksimal centang 5 transaksi untuk hapus.</p>
+          </div>
+          <button onclick="openModalHapusMassal()" class="bg-red-100 hover:bg-red-200 text-red-700 border border-red-300 px-3 py-1.5 rounded-lg text-xs font-bold">
+            🗑️ Hapus Terpilih (<span id="selectedCount">0</span>/5)
+          </button>
+        </div>
+
+        <!-- FILTER PENCARIAN TRANSAKSI -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input type="text" id="fltSpk" oninput="renderTransaksiHariIni()" placeholder="Filter ID SPK..." class="border rounded-lg px-3 py-1.5 text-xs" />
+          <input type="date" id="fltTanggal" onchange="renderTransaksiHariIni()" class="border rounded-lg px-3 py-1.5 text-xs" />
+          <input type="text" id="fltNama" oninput="renderTransaksiHariIni()" placeholder="Filter Nama Pelanggan..." class="border rounded-lg px-3 py-1.5 text-xs" />
+          <input type="text" id="fltNopol" oninput="renderTransaksiHariIni()" placeholder="Filter No. Polisi..." class="border rounded-lg px-3 py-1.5 text-xs uppercase" />
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-900 text-white text-left">
+                <th class="p-2.5 text-center">Pilih</th>
+                <th class="p-2.5">ID SPK / Invoice</th>
+                <th class="p-2.5">Tahap</th>
+                <th class="p-2.5">Pelanggan &amp; Nopol</th>
+                <th class="p-2.5">Mekanik</th>
+                <th class="p-2.5 text-right">Total</th>
+                <th class="p-2.5">Status Piutang</th>
+                <th class="p-2.5 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyTransaksiHariIni" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: PENCARIAN CEPAT RIWAYAT NOMOR POLISI -->
+    <section id="tab-riwayat" class="hidden space-y-5">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="font-bold text-lg mb-2">Pencarian Cepat Riwayat Servis &amp; Sparepart (Nomor Polisi)</h2>
+        <div class="flex gap-2 max-w-lg">
+          <input type="text" id="searchNopolInput" placeholder="Masukkan Nomor Polisi (Contoh: L1234AB)" class="w-full border rounded-lg px-3 py-2 text-sm uppercase font-bold" />
+          <button onclick="cariRiwayatNopol()" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-bold">Cari Riwayat</button>
+        </div>
+      </div>
+
+      <div id="hasilRiwayatBox" class="hidden space-y-4">
+        <div id="profilKendaraanCard" class="bg-slate-900 text-white p-5 rounded-xl shadow"></div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border">
+          <h3 class="font-bold mb-3">Histori Penggantian Sparepart &amp; Jasa Servis</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-left">
+                  <th class="p-2">Tanggal</th>
+                  <th class="p-2">No. SPK</th>
+                  <th class="p-2">Kategori</th>
+                  <th class="p-2">Sparepart / Jasa</th>
+                  <th class="p-2 text-center">Qty</th>
+                  <th class="p-2 text-right">Harga</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRiwayatItem" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: MANAJEMEN STOK SPAREPART & JASA -->
+    <section id="tab-stok" class="hidden space-y-5">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="font-bold text-lg mb-3">Tambah / Update Stok Sparepart &amp; Jasa</h2>
+        <form onsubmit="simpanStokBaru(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-3 text-xs">
+          <input type="text" id="spKode" placeholder="Kode (Opsional)" class="border rounded-lg p-2" />
+          <select id="spKategori" class="border rounded-lg p-2">
+            <option value="Sparepart">Sparepart</option>
+            <option value="Jasa">Jasa</option>
+          </select>
+          <input type="text" id="spNama" required placeholder="Nama Sparepart / Jasa *" class="sm:col-span-2 border rounded-lg p-2" />
+          <input type="text" id="spSatuan" required placeholder="Satuan (Pcs/Liter)" class="border rounded-lg p-2" />
+          <input type="number" id="spModal" required placeholder="Harga Modal *" class="border rounded-lg p-2" />
+          <input type="number" id="spJual" required placeholder="Harga Jual *" class="border rounded-lg p-2" />
+          <input type="number" id="spStok" required placeholder="Stok Tersedia *" class="border rounded-lg p-2" />
+          <input type="number" id="spMin" required placeholder="Minimal Stok *" class="border rounded-lg p-2" />
+          <button type="submit" class="sm:col-span-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg p-2">Simpan Data Stok</button>
+        </form>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-900 text-white text-left">
+              <th class="p-2.5">Kode</th>
+              <th class="p-2.5">Kategori</th>
+              <th class="p-2.5">Nama Item</th>
+              <th class="p-2.5 text-right">Harga Jual</th>
+              <th class="p-2.5 text-center">Stok Tersedia</th>
+              <th class="p-2.5 text-center">Min. Stok</th>
+              <th class="p-2.5">Status Peringatan</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyStok" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: REKAP OMZET HARIAN, BULANAN & PIUTANG -->
+    <section id="tab-laporan" class="hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-emerald-600">
+          <div class="text-xs font-bold text-slate-500 uppercase">Rekap Omzet Hari Ini</div>
+          <div id="cardOmzetHarian" class="text-2xl font-black text-emerald-700 mt-1">Rp 0</div>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-blue-600">
+          <div class="text-xs font-bold text-slate-500 uppercase">Rekap Omzet Bulan Ini</div>
+          <div id="cardOmzetBulanan" class="text-2xl font-black text-blue-700 mt-1">Rp 0</div>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-red-600">
+          <div class="text-xs font-bold text-slate-500 uppercase">Total Rekap Piutang Aktif</div>
+          <div id="cardTotalPiutang" class="text-2xl font-black text-red-700 mt-1">Rp 0</div>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <h3 class="font-bold text-lg mb-3">Daftar Transaksi Piutang (Belum Lunas / Pembayaran Sebagian)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-900 text-white text-left">
+                <th class="p-2.5">No. Invoice</th>
+                <th class="p-2.5">Tanggal</th>
+                <th class="p-2.5">Pelanggan / Nopol</th>
+                <th class="p-2.5 text-right">Grand Total</th>
+                <th class="p-2.5 text-right">Sudah Dibayar</th>
+                <th class="p-2.5 text-right">Sisa Piutang</th>
+                <th class="p-2.5">Keterangan Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyPiutang" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL OTORISASI PIN MANAGER (CETAK SAJA / HAPUS MASSAL) -->
+  <div id="modalManager" class="hidden fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white max-w-sm w-full p-6 rounded-xl shadow-2xl space-y-4">
+      <h3 id="modalTitle" class="font-bold text-lg text-red-600">Otorisasi PIN Manager</h3>
+      <p id="modalDesc" class="text-xs text-slate-600"></p>
+      <div id="boxAlasanHapus" class="hidden">
+        <label class="block text-xs font-bold mb-1">Alasan Penghapusan *</label>
+        <input type="text" id="inpAlasanHapus" placeholder="Contoh: Salah input transaksi ganda" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold mb-1">PIN Manager (6 Digit Angka) *</label>
+        <input type="password" id="inpManagerPin" maxlength="6" inputmode="numeric" placeholder="••••••" class="w-full border rounded-lg px-3 py-2 text-center tracking-widest text-lg font-bold" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModalManager()" class="px-4 py-2 text-xs font-bold bg-slate-200 rounded-lg">Batal</button>
+        <button id="btnConfirmManager" class="px-4 py-2 text-xs font-bold bg-red-600 text-white rounded-lg">Verifikasi &amp; Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER WAJIB -->
+  <footer class="bg-slate-900 text-slate-400 text-center py-4 text-xs border-t border-slate-800 mt-10">
+    copyright @2026 by Wak Kaji. All Rights Reserved.
+  </footer>
+
+  <script>
+    // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
+    const GAS_URL = "PASTE_URL_WEB_APP_GAS_ANDA_DISINI";
+
+    let currentUser = null;
+    let appData = { mekanik: [], sparepart: [], transaksi_hari_ini: [], daftar_piutang: [], today: "" };
+    let cart = [];
+    let selectedTrxIds = new Set();
+
+    // Registrasi Service Worker PWA
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    function showAlert(msg, type = "error") {
+      const box = document.getElementById("alertBox");
+      box.className = `fixed top-20 right-4 z-50 max-w-md p-4 rounded-lg shadow-xl border-l-4 text-sm font-medium ${
+        type === "success" ? "bg-emerald-50 border-emerald-600 text-emerald-900" : "bg-red-50 border-red-600 text-red-900"
+      }`;
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 5000);
+    }
+
+    function setLoading(show, text = "Memproses data...") {
+      document.getElementById("loadingText").textContent = text;
+      document.getElementById("loadingOverlay").classList.toggle("hidden", !show);
+    }
+
+    async function callApi(action, payload = {}) {
+      setLoading(true);
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({ action, ...payload })
+        });
+        const json = await res.json();
+        if (json.status !== "success") throw new Error(json.message || "Terjadi kesalahan server.");
+        return json.data;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // LOGIN & LOGOUT
+    async function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById("loginUsername").value.trim();
+      const pin = document.getElementById("loginPin").value.trim();
+      try {
+        currentUser = await callApi("login", { username, pin });
+        document.getElementById("loginSection").classList.add("hidden");
+        document.getElementById("userHeaderInfo").classList.remove("hidden");
+        document.getElementById("mainNav").classList.remove("hidden");
+        document.getElementById("lblUserName").textContent = currentUser.nama_lengkap;
+        document.getElementById("lblUserRole").textContent = currentUser.jabatan;
+        switchTab("transaksi");
+        await loadDashboard();
+        showAlert(`Selamat datang, ${currentUser.nama_lengkap}!`, "success");
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      location.reload();
+    }
+
+    function switchTab(tabName) {
+      ["transaksi", "riwayat", "stok", "laporan"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add("hidden");
+        document.getElementById(`nav-${t}`).classList.remove("tab-active");
+      });
+      document.getElementById(`tab-${tabName}`).classList.remove("hidden");
+      document.getElementById(`nav-${tabName}`).classList.add("tab-active");
+    }
+
+    async function loadDashboard() {
+      appData = await callApi("getDashboardData");
+      document.getElementById("lblTodayDate").textContent = appData.today;
+      document.getElementById("fltTanggal").value = appData.today;
+
+      // Badge peringatan stok menipis
+      const badge = document.getElementById("badgeStokMenipis");
+      if (appData.stok_menipis_count > 0) {
+        document.getElementById("countStokMenipis").textContent = appData.stok_menipis_count;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+
+      // Dropdown Mekanik
+      document.getElementById("inpMekanik").innerHTML = appData.mekanik
+        .map(m => `<option value="${m.nama_mekanik}">${m.nama_mekanik} (${m.spesialisasi})</option>`).join("");
+
+      // Dropdown Sparepart & Jasa
+      document.getElementById("selectItem").innerHTML = appData.sparepart
+        .map(s => `<option value="${s.kode_item}">[${s.kategori}] ${s.nama_item} - Rp ${Number(s.harga_jual).toLocaleString("id-ID")} ${s.kategori === 'Sparepart' ? '(Stok: ' + s.stok_tersedia + ')' : ''}</option>`).join("");
+
+      // Rekap Omzet & Piutang
+      document.getElementById("cardOmzetHarian").textContent = "Rp " + Number(appData.omzet_harian).toLocaleString("id-ID");
+      document.getElementById("cardOmzetBulanan").textContent = "Rp " + Number(appData.omzet_bulanan).toLocaleString("id-ID");
+      document.getElementById("cardTotalPiutang").textContent = "Rp " + Number(appData.total_piutang).toLocaleString("id-ID");
+
+      renderStokTable();
+      renderTransaksiHariIni();
+      renderPiutangTable();
+    }
+
+    // CART & KALKULASI
+    function addItemToCart() {
+      const kode = document.getElementById("selectItem").value;
+      const qty = Number(document.getElementById("inpQty").value);
+      const itemMaster = appData.sparepart.find(s => s.kode_item === kode);
+      if (!itemMaster || qty <= 0) return showAlert("Pilih item dan kuantitas yang valid.");
+
+      if (itemMaster.kategori === "Sparepart" && qty > Number(itemMaster.stok_tersedia)) {
+        return showAlert(`Peringatan Stok: "${itemMaster.nama_item}" hanya tersisa ${itemMaster.stok_tersedia}!`);
+      }
+
+      const existing = cart.find(c => c.kode_item === kode);
+      if (existing) {
+        if (itemMaster.kategori === "Sparepart" && (existing.qty + qty) > Number(itemMaster.stok_tersedia)) {
+          return showAlert(`Total qty melebihi stok tersedia (${itemMaster.stok_tersedia})!`);
+        }
+        existing.qty += qty;
+      } else {
+        cart.push({
+          kode_item: itemMaster.kode_item,
+          kategori: itemMaster.kategori,
+          nama_item: itemMaster.nama_item,
+          qty: qty,
+          harga_satuan: Number(itemMaster.harga_jual)
+        });
+      }
+      renderCart();
+    }
+
+    function removeCartItem(idx) {
+      cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function renderCart() {
+      const tbody = document.getElementById("cartBody");
+      tbody.innerHTML = cart.map((c, idx) => `
+        <tr>
+          <td class="p-2 font-medium">${c.nama_item}</td>
+          <td class="p-2 text-center">${c.qty}</td>
+          <td class="p-2 text-right">Rp ${c.harga_satuan.toLocaleString("id-ID")}</td>
+          <td class="p-2 text-right font-bold">Rp ${(c.qty * c.harga_satuan).toLocaleString("id-ID")}</td>
+          <td class="p-2 text-center"><button onclick="removeCartItem(${idx})" class="text-red-600 font-bold">✕</button></td>
+        </tr>
+      `).join("");
+      recalculate();
+    }
+
+    function getGrandTotalValue() {
+      const subtotal = cart.reduce((sum, i) => sum + (i.qty * i.harga_satuan), 0);
+      const tipeDiskon = document.getElementById("tipeDiskon").value;
+      const nilaiDiskon = Number(document.getElementById("nilaiDiskon").value || 0);
+      let nomDiskon = 0;
+      if (tipeDiskon === "Persen") nomDiskon = Math.round(subtotal * (nilaiDiskon / 100));
+      else if (tipeDiskon === "Nominal") nomDiskon = nilaiDiskon;
+
+      const dpp = Math.max(0, subtotal - nomDiskon);
+      const persenPpn = Number(document.getElementById("persenPpn").value || 0);
+      const nomPpn = Math.round(dpp * (persenPpn / 100));
+      return { subtotal, nomDiskon, nomPpn, grandTotal: dpp + nomPpn };
+    }
+
+    // LOGIKA UANG PAS AKTIF HANYA SAAT TUNAI, NONAKTIF SAAT NON TUNAI & GABUNGAN
+    function handleMetodeBayarChange() {
+      const metode = document.getElementById("metodeBayar").value;
+      const boxTunai = document.getElementById("boxTunai");
+      const boxNonTunai = document.getElementById("boxNonTunai");
+      const btnUangPas = document.getElementById("btnUangPas");
+
+      if (metode === "Tunai") {
+        boxTunai.classList.remove("hidden");
+        boxNonTunai.classList.add("hidden");
+        btnUangPas.disabled = false;
+        document.getElementById("nomNonTunai").value = 0;
+      } else if (metode === "QRIS" || metode === "Transfer") {
+        boxTunai.classList.add("hidden");
+        boxNonTunai.classList.remove("hidden");
+        btnUangPas.disabled = true; // Nonaktif untuk Non Tunai
+        document.getElementById("nomTunai").value = 0;
+        document.getElementById("kanalNonTunai").value = metode === "QRIS" ? "QRIS" : "Transfer Bank";
+      } else if (metode === "Gabungan") {
+        boxTunai.classList.remove("hidden");
+        boxNonTunai.classList.remove("hidden");
+        btnUangPas.disabled = true; // Nonaktif untuk Gabungan
+      } else {
+        boxTunai.classList.add("hidden");
+        boxNonTunai.classList.add("hidden");
+        btnUangPas.disabled = true;
+        document.getElementById("nomTunai").value = 0;
+        document.getElementById("nomNonTunai").value = 0;
+      }
+      recalculate();
+    }
+
+    function setUangPas() {
+      if (document.getElementById("metodeBayar").value !== "Tunai") return;
+      const { grandTotal } = getGrandTotalValue();
+      document.getElementById("nomTunai").value = grandTotal;
+      recalculate();
+    }
+
+    function recalculate() {
+      const { subtotal, nomDiskon, nomPpn, grandTotal } = getGrandTotalValue();
+      document.getElementById("lblSubtotal").textContent = "Rp " + subtotal.toLocaleString("id-ID");
+      document.getElementById("lblGrandTotal").textContent = "Rp " + grandTotal.toLocaleString("id-ID");
+
+      const tunai = Number(document.getElementById("nomTunai").value || 0);
+      const nonTunai = Number(document.getElementById("nomNonTunai").value || 0);
+      const dibayar = tunai + nonTunai;
+      const sisa = Math.max(0, grandTotal - dibayar);
+
+      document.getElementById("lblSisaPiutang").textContent = "Rp " + sisa.toLocaleString("id-ID");
+      let status = "Belum Ada Pembayaran";
+      if (sisa === 0 && grandTotal > 0) status = "Lunas";
+      else if (dibayar > 0 && sisa > 0) status = "Pembayaran Sebagian";
+
+      document.getElementById("lblStatusPiutang").textContent = status;
+      document.getElementById("boxJatuhTempo").classList.toggle("hidden", sisa === 0);
+    }
+
+    // VALIDASI & SIMPAN TRANSAKSI
+    async function submitTransaksi(tahap, cetakLangsung) {
+      const nopol = document.getElementById("inpNopol").value.trim();
+      const nama = document.getElementById("inpNama").value.trim();
+      const wa = document.getElementById("inpWa").value.trim();
+      const mobil = document.getElementById("inpMobil").value.trim();
+      const tahun = document.getElementById("inpTahun").value;
+      const km = document.getElementById("inpKm").value;
+
+      // Alert peringatan kesalahan input
+      if (!nopol || !nama || !wa || !mobil || !tahun || !km) {
+        return showAlert("Input Tidak Lengkap! Harap isi semua data wajib pelanggan & kendaraan.");
+      }
+      if (cart.length === 0) {
+        return showAlert("Kesalahan Input: Tambahkan minimal 1 sparepart atau jasa servis.");
+      }
+
+      const { subtotal, nomDiskon, nomPpn, grandTotal } = getGrandTotalValue();
+      const metode = document.getElementById("metodeBayar").value;
+      const tunai = Number(document.getElementById("nomTunai").value || 0);
+      const nonTunai = Number(document.getElementById("nomNonTunai").value || 0);
+
+      if (metode === "Gabungan" && (tunai <= 0 || nonTunai <= 0)) {
+        return showAlert("Kesalahan Input: Metode Gabungan wajib mengisi nominal Tunai dan Non Tunai!");
+      }
+      if ((tunai + nonTunai) > grandTotal && metode !== "Tunai") {
+        return showAlert("Kesalahan Input: Nominal Non Tunai tidak boleh melebihi Grand Total.");
+      }
+
+      try {
+        const res = await callApi("saveTransaksi", {
+          data: {
+            id_spk: document.getElementById("trxIdSpk").value,
+            no_invoice: document.getElementById("trxNoInvoice").value,
+            tahap_transaksi: tahap,
+            nopol, nama_pelanggan: nama, no_wa: wa,
+            merek_tipe_mobil: mobil, tahun_mobil: tahun, kilometer: km,
+            nama_mekanik: document.getElementById("inpMekanik").value,
+            items: cart,
+            subtotal,
+            tipe_diskon: document.getElementById("tipeDiskon").value,
+            nilai_diskon_input: Number(document.getElementById("nilaiDiskon").value || 0),
+            nominal_diskon: nomDiskon,
+            persen_ppn: Number(document.getElementById("persenPpn").value || 0),
+            nominal_ppn: nomPpn,
+            grand_total: grandTotal,
+            metode_bayar: metode,
+            nominal_tunai: Math.min(tunai, grandTotal),
+            nominal_non_tunai: nonTunai,
+            kanal_non_tunai: document.getElementById("kanalNonTunai").value,
+            jatuh_tempo: document.getElementById("jatuhTempo").value,
+            dibuat_oleh: currentUser.username
+          }
+        });
+
+        showAlert(`Berhasil menyimpan ${tahap} (${res.no_invoice || res.id_spk})!`, "success");
+        if (cetakLangsung && res.pdf_url) {
+          window.open(res.pdf_url, "_blank");
+        }
+        resetFormTransaksi();
+        await loadDashboard();
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    function resetFormTransaksi() {
+      document.getElementById("trxIdSpk").value = "";
+      document.getElementById("trxNoInvoice").value = "";
+      document.getElementById("formTitle").textContent = "Buat Estimasi / SPK Baru";
+      ["inpNopol", "inpNama", "inpWa", "inpMobil", "inpTahun", "inpKm"].forEach(id => document.getElementById(id).value = "");
+      cart = [];
+      renderCart();
+    }
+
+    function editSpkToInvoice(idSpk) {
+      const trx = appData.transaksi_hari_ini.find(t => t.id_spk === idSpk);
+      if (!trx) return;
+      document.getElementById("trxIdSpk").value = trx.id_spk;
+      document.getElementById("trxNoInvoice").value = trx.no_invoice || "";
+      document.getElementById("formTitle").textContent = `Konversi / Edit: ${trx.id_spk}`;
+      document.getElementById("inpNopol").value = trx.nopol;
+      document.getElementById("inpNama").value = trx.nama_pelanggan;
+      document.getElementById("inpWa").value = trx.no_wa;
+      document.getElementById("inpMobil").value = trx.merek_tipe_mobil;
+      document.getElementById("inpTahun").value = trx.tahun_mobil;
+      document.getElementById("inpKm").value = trx.kilometer;
+      document.getElementById("inpMekanik").value = trx.nama_mekanik;
+      cart = (trx.items || []).map(i => ({
+        kode_item: i.kode_item, kategori: i.kategori, nama_item: i.nama_item,
+        qty: Number(i.qty), harga_satuan: Number(i.harga_satuan)
+      }));
+      renderCart();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // FITUR CETAK SAJA (OTORISASI MANAGER)
+    function openModalCetakSaja() {
+      const idSpk = document.getElementById("trxIdSpk").value;
+      if (!idSpk) return showAlert("Pilih transaksi SPK/Invoice dari tabel hari ini terlebih dahulu untuk Cetak Saja.");
+      document.getElementById("modalTitle").textContent = "Otorisasi Cetak Saja";
+      document.getElementById("modalDesc").textContent = `Masukkan PIN Manager 6 digit untuk mencetak dokumen ${idSpk}.`;
+      document.getElementById("boxAlasanHapus").classList.add("hidden");
+      document.getElementById("inpManagerPin").value = "";
+      document.getElementById("modalManager").classList.remove("hidden");
+
+      document.getElementById("btnConfirmManager").onclick = async () => {
+        try {
+          const pin = document.getElementById("inpManagerPin").value;
+          const res = await callApi("approvePrintOnly", { id_spk: idSpk, manager_pin: pin });
+          closeModalManager();
+          window.open(res.pdf_url, "_blank");
+        } catch (err) {
+          showAlert(err.message);
+        }
+      };
+    }
+
+    // TRANSAKSI HARI INI & HAPUS MASSAL MAX 5
+    function renderTransaksiHariIni() {
+      const fSpk = document.getElementById("fltSpk").value.toLowerCase();
+      const fTgl = document.getElementById("fltTanggal").value;
+      const fNama = document.getElementById("fltNama").value.toLowerCase();
+      const fNopol = document.getElementById("fltNopol").value.toLowerCase();
+
+      const filtered = appData.transaksi_hari_ini.filter(t =>
+        (!fSpk || String(t.id_spk).toLowerCase().includes(fSpk)) &&
+        (!fTgl || t.tanggal_masuk === fTgl) &&
+        (!fNama || String(t.nama_pelanggan).toLowerCase().includes(fNama)) &&
+        (!fNopol || String(t.nopol).toLowerCase().includes(fNopol))
+      );
+
+      document.getElementById("tbodyTransaksiHariIni").innerHTML = filtered.map(t => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 text-center">
+            <input type="checkbox" onchange="toggleSelectTrx('${t.id_spk}', this)" ${selectedTrxIds.has(t.id_spk) ? "checked" : ""} />
+          </td>
+          <td class="p-2.5 font-bold">${t.id_spk}<br><span class="text-[11px] text-blue-600">${t.no_invoice || "-"}</span></td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.tahap_transaksi === 'Invoice' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${t.tahap_transaksi}</span></td>
+          <td class="p-2.5"><strong>${t.nopol}</strong> - ${t.nama_pelanggan}<br><span class="text-slate-500">${t.merek_tipe_mobil} (${Number(t.kilometer).toLocaleString("id-ID")} km)</span></td>
+          <td class="p-2.5">${t.nama_mekanik}</td>
+          <td class="p-2.5 text-right font-bold">Rp ${Number(t.grand_total).toLocaleString("id-ID")}</td>
+          <td class="p-2.5">${t.status_piutang}</td>
+          <td class="p-2.5 text-center space-x-1">
+            <button onclick="editSpkToInvoice('${t.id_spk}')" class="bg-slate-800 text-white px-2 py-1 rounded text-[11px]">Buka</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function toggleSelectTrx(id, checkbox) {
+      if (checkbox.checked) {
+        if (selectedTrxIds.size >= 5) {
+          checkbox.checked = false;
+          return showAlert("Peringatan: Maksimal hanya dapat memilih 5 transaksi dalam sekali hapus!");
+        }
+        selectedTrxIds.add(id);
+      } else {
+        selectedTrxIds.delete(id);
+      }
+      document.getElementById("selectedCount").textContent = selectedTrxIds.size;
+    }
+
+    function openModalHapusMassal() {
+      if (selectedTrxIds.size === 0) return showAlert("Centang minimal 1 transaksi (maksimal 5) yang ingin dihapus.");
+      document.getElementById("modalTitle").textContent = `Hapus ${selectedTrxIds.size} Transaksi Terpilih`;
+      document.getElementById("modalDesc").textContent = "Tindakan ini akan menghapus transaksi & mengembalikan stok sparepart. Wajib PIN Manager 6 digit.";
+      document.getElementById("boxAlasanHapus").classList.remove("hidden");
+      document.getElementById("inpAlasanHapus").value = "";
+      document.getElementById("inpManagerPin").value = "";
+      document.getElementById("modalManager").classList.remove("hidden");
+
+      document.getElementById("btnConfirmManager").onclick = async () => {
+        try {
+          const pin = document.getElementById("inpManagerPin").value;
+          const alasan = document.getElementById("inpAlasanHapus").value;
+          const res = await callApi("deleteTransaksiBatch", { ids: Array.from(selectedTrxIds), manager_pin: pin, alasan });
+          selectedTrxIds.clear();
+          document.getElementById("selectedCount").textContent = "0";
+          closeModalManager();
+          showAlert(`${res.deleted_count} transaksi berhasil dihapus oleh Manager ${res.approved_by}.`, "success");
+          await loadDashboard();
+        } catch (err) {
+          showAlert(err.message);
+        }
+      };
+    }
+
+    function closeModalManager() {
+      document.getElementById("modalManager").classList.add("hidden");
+    }
+
+    // RIWAYAT NOMOR POLISI
+    async function autoFillNopol() {
+      const nopol = document.getElementById("inpNopol").value.trim();
+      if (!nopol) return showAlert("Masukkan Nomor Polisi terlebih dahulu.");
+      try {
+        const res = await callApi("searchNopol", { nopol });
+        if (res.profil) {
+          document.getElementById("inpNama").value = res.profil.nama_pelanggan;
+          document.getElementById("inpWa").value = res.profil.no_wa;
+          document.getElementById("inpMobil").value = res.profil.merek_tipe_mobil;
+          document.getElementById("inpTahun").value = res.profil.tahun_mobil;
+          document.getElementById("inpKm").value = res.profil.km_terakhir;
+          showAlert("Data pelanggan & kendaraan ditemukan!", "success");
+        } else {
+          showAlert("Nomor Polisi baru, silakan lengkapi data pelanggan.");
+        }
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    async function cariRiwayatNopol() {
+      const nopol = document.getElementById("searchNopolInput").value.trim();
+      try {
+        const res = await callApi("searchNopol", { nopol });
+        document.getElementById("hasilRiwayatBox").classList.remove("hidden");
+        document.getElementById("profilKendaraanCard").innerHTML = res.profil ? `
+          <div class="text-lg font-black text-amber-400">${res.profil.nopol} — ${res.profil.merek_tipe_mobil} (${res.profil.tahun_mobil})</div>
+          <div class="text-xs text-slate-300 mt-1">Pemilik: <strong>${res.profil.nama_pelanggan}</strong> | WA: ${res.profil.no_wa} | KM Terakhir: <strong>${Number(res.profil.km_terakhir).toLocaleString("id-ID")} km</strong></div>
+        ` : `<div class="text-sm">Belum ada profil kendaraan terdaftar untuk Nopol ${nopol.toUpperCase()}.</div>`;
+
+        document.getElementById("tbodyRiwayatItem").innerHTML = res.riwayat_item.map(it => `
+          <tr>
+            <td class="p-2">${it.tanggal}</td>
+            <td class="p-2 font-bold">${it.id_spk}</td>
+            <td class="p-2">${it.kategori}</td>
+            <td class="p-2">${it.nama_item}</td>
+            <td class="p-2 text-center">${it.qty}</td>
+            <td class="p-2 text-right">Rp ${Number(it.subtotal_item).toLocaleString("id-ID")}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6" class="p-4 text-center text-slate-400">Tidak ada riwayat servis.</td></tr>`;
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    // STOK SPAREPART
+    async function simpanStokBaru(e) {
+      e.preventDefault();
+      try {
+        await callApi("saveSparepart", {
+          data: {
+            kode_item: document.getElementById("spKode").value.trim(),
+            kategori: document.getElementById("spKategori").value,
+            nama_item: document.getElementById("spNama").value.trim(),
+            satuan: document.getElementById("spSatuan").value.trim(),
+            harga_modal: document.getElementById("spModal").value,
+            harga_jual: document.getElementById("spJual").value,
+            stok_tersedia: document.getElementById("spStok").value,
+            stok_minimal: document.getElementById("spMin").value
+          }
+        });
+        e.target.reset();
+        showAlert("Stok sparepart/jasa berhasil disimpan!", "success");
+        await loadDashboard();
+      } catch (err) {
+        showAlert(err.message);
+      }
+    }
+
+    function renderStokTable() {
+      document.getElementById("tbodyStok").innerHTML = appData.sparepart.map(s => {
+        const isLow = s.kategori === "Sparepart" && Number(s.stok_tersedia) <= Number(s.stok_minimal);
+        return `
+          <tr class="${isLow ? 'bg-red-50' : ''}">
+            <td class="p-2.5 font-bold">${s.kode_item}</td>
+            <td class="p-2.5">${s.kategori}</td>
+            <td class="p-2.5">${s.nama_item}</td>
+            <td class="p-2.5 text-right">Rp ${Number(s.harga_jual).toLocaleString("id-ID")}</td>
+            <td class="p-2.5 text-center font-bold">${s.kategori === 'Jasa' ? '∞' : s.stok_tersedia}</td>
+            <td class="p-2.5 text-center">${s.kategori === 'Jasa' ? '-' : s.stok_minimal}</td>
+            <td class="p-2.5">
+              ${isLow
+                ? '<span class="bg-red-600 text-white px-2 py-0.5 rounded text-[10px] font-bold">⚠️ STOK KURANG DARI MINIMAL</span>'
+                : '<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold">Aman</span>'}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderPiutangTable() {
+      document.getElementById("tbodyPiutang").innerHTML = appData.daftar_piutang.map(p => `
+        <tr>
+          <td class="p-2.5 font-bold">${p.no_invoice}</td>
+          <td class="p-2.5">${p.tanggal_masuk}</td>
+          <td class="p-2.5">${p.nama_pelanggan} (<strong>${p.nopol}</strong>)</td>
+          <td class="p-2.5 text-right">Rp ${Number(p.grand_total).toLocaleString("id-ID")}</td>
+          <td class="p-2.5 text-right">Rp ${Number(p.total_dibayar).toLocaleString("id-ID")}</td>
+          <td class="p-2.5 text-right font-bold text-red-600">Rp ${Number(p.sisa_piutang).toLocaleString("id-ID")}</td>
+          <td class="p-2.5"><span class="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold">${p.status_piutang}</span></td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" class="p-4 text-center text-slate-400">Tidak ada piutang aktif.</td></tr>`;
+    }
+  </script>
+</body>
+</html>

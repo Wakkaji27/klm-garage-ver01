@@ -1,0 +1,15 @@
+{
+  "name": "KLM Garage - Sistem Bengkel Mobil",
+  "short_name": "KLM Garage",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#dc2626",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1995/1995470.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
